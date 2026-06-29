@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Workout Tracker</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+
+  .header { background: #1a1a1a; color: white; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { font-size: 17px; font-weight: 700; }
+  .week-badge { font-size: 11px; color: #888; margin-top: 2px; }
+  .week-ab { display: flex; align-items: center; gap: 6px; }
+  .week-ab label { font-size: 11px; color: #888; font-weight: 700; }
+  .toggle-btn { padding: 4px 11px; border-radius: 20px; border: 1.5px solid #555; font-size: 12px; font-weight: 700; cursor: pointer; background: transparent; color: #aaa; transition: all 0.15s; }
+  .toggle-btn.active { background: white; color: #1a1a1a; border-color: white; }
+
+  .day-tabs { display: flex; overflow-x: auto; background: white; border-bottom: 2px solid #e5e5e5; padding: 0 6px; scrollbar-width: none; }
+  .day-tabs::-webkit-scrollbar { display: none; }
+  .day-tab { padding: 10px 13px; font-size: 12px; font-weight: 600; color: #999; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; white-space: nowrap; transition: all 0.15s; flex-shrink: 0; }
+  .day-tab.active { color: #1a1a1a; border-bottom-color: #1a1a1a; }
+  .day-tab.today { color: #2563eb; }
+  .day-tab.today.active { border-bottom-color: #2563eb; }
+  .day-tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; margin-left: 4px; vertical-align: middle; }
+
+  .summary-wrap { padding: 14px 16px 4px; max-width: 700px; margin: 0 auto; }
+  .week-summary { background: white; border-radius: 12px; padding: 14px 16px; border: 1.5px solid #e5e5e5; }
+  .week-summary h3 { font-size: 13px; font-weight: 700; color: #555; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .summary-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .summary-day { text-align: center; cursor: pointer; }
+  .summary-dot { width: 30px; height: 30px; border-radius: 50%; background: #f3f4f6; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #999; transition: all 0.15s; }
+  .summary-dot.done { background: #22c55e; color: white; }
+  .summary-dot.partial { background: #fde68a; color: #92400e; }
+  .summary-dot.today-ring { box-shadow: 0 0 0 2px #2563eb; }
+  .summary-label { font-size: 10px; color: #aaa; }
+
+  .day-content { padding: 14px 16px; max-width: 700px; margin: 0 auto; }
+  .day-header { margin-bottom: 12px; }
+  .day-header h2 { font-size: 20px; font-weight: 800; }
+  .day-header .muscle { font-size: 12px; color: #888; margin-top: 2px; font-weight: 500; }
+
+  .progress-bar-wrap { background: #e5e5e5; border-radius: 4px; height: 5px; margin-bottom: 14px; }
+  .progress-bar { background: #22c55e; height: 5px; border-radius: 4px; transition: width 0.4s ease; }
+
+  .exercise-card { background: white; border-radius: 12px; padding: 13px 15px; margin-bottom: 9px; border: 1.5px solid #e5e5e5; transition: border-color 0.2s, background 0.2s; }
+  .exercise-card.completed { border-color: #22c55e; background: #f0fdf4; }
+  .exercise-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .exercise-name { font-size: 14px; font-weight: 700; flex: 1; line-height: 1.3; }
+  .check-circle { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d1d5db; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; transition: all 0.15s; }
+  .check-circle.done { background: #22c55e; border-color: #22c55e; color: white; font-weight: 700; }
+
+  .week-badge-pill { font-size: 10px; font-weight: 800; color: #7c3aed; background: #ede9fe; padding: 2px 7px; border-radius: 8px; flex-shrink: 0; }
+  .ss-badge { font-size: 10px; font-weight: 800; color: #ea580c; background: #ffedd5; padding: 2px 6px; border-radius: 6px; flex-shrink: 0; }
+  .ss-note { font-size: 11px; color: #ea580c; margin-bottom: 8px; font-weight: 500; }
+
+  .sets-list { display: flex; flex-wrap: wrap; gap: 5px; }
+  .set-chip { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; background: #f3f4f6; color: #555; cursor: pointer; border: 1.5px solid #e5e5e5; transition: all 0.15s; user-select: none; }
+  .set-chip:hover { border-color: #86efac; }
+  .set-chip.done { background: #dcfce7; color: #15803d; border-color: #86efac; }
+
+  .cardio-card { background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 13px 15px; margin-bottom: 9px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s; }
+  .cardio-card.done { background: #dcfce7; border-color: #86efac; }
+  .cardio-icon { font-size: 20px; }
+  .cardio-info h4 { font-size: 14px; font-weight: 700; }
+  .cardio-info p { font-size: 11px; color: #666; margin-top: 1px; }
+  .cardio-check { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #93c5fd; display: flex; align-items: center; justify-content: center; font-size: 11px; transition: all 0.15s; }
+  .cardio-check.done { background: #22c55e; border-color: #22c55e; color: white; font-weight: 700; }
+
+  /* Saturday */
+  .lift-toggle-card { background: white; border-radius: 12px; padding: 16px; border: 1.5px solid #e5e5e5; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s; }
+  .lift-toggle-card.active { background: #fffbeb; border-color: #f59e0b; }
+  .toggle-switch { width: 42px; height: 24px; background: #d1d5db; border-radius: 12px; position: relative; transition: background 0.2s; flex-shrink: 0; }
+  .toggle-switch.on { background: #f59e0b; }
+  .toggle-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; background: white; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .toggle-switch.on::after { transform: translateX(18px); }
+  .lift-label { flex: 1; font-size: 15px; font-weight: 700; }
+  .lift-icon { font-size: 22px; }
+
+  /* Sunday */
+  .recovery-card { background: white; border-radius: 12px; padding: 14px 15px; border: 1.5px solid #e5e5e5; margin-bottom: 9px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s; }
+  .recovery-card.done { background: #f0fdf4; border-color: #86efac; }
+  .rec-icon { font-size: 26px; }
+  .rec-info { flex: 1; }
+  .rec-info h4 { font-size: 14px; font-weight: 700; }
+  .rec-info p { font-size: 12px; color: #888; margin-top: 2px; }
+  .rec-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d1d5db; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; transition: all 0.15s; }
+  .rec-check.done { background: #22c55e; border-color: #22c55e; color: white; }
+
+  .callout { border-radius: 12px; padding: 14px 15px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+  .callout-green { background: #f0fdf4; border: 1.5px solid #86efac; color: #15803d; }
+  .callout-yellow { background: #fffbeb; border: 1.5px solid #fcd34d; color: #92400e; }
+  .callout-gray { background: #f9fafb; border: 1.5px solid #e5e5e5; color: #888; }
+
+  /* History button */
+  .hist-btn { background: transparent; border: 1.5px solid #444; color: #aaa; border-radius: 8px; padding: 4px 9px; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+  .hist-btn:hover { border-color: #aaa; color: white; }
+
+  /* History modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 100; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 20px 20px 0 0; width: 100%; max-width: 480px; padding: 20px 20px 32px; max-height: 85vh; overflow-y: auto; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .modal-header h2 { font-size: 17px; font-weight: 800; }
+  .modal-close { background: #f3f4f6; border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .streak-row { display: flex; gap: 10px; margin-bottom: 18px; }
+  .streak-card { flex: 1; background: #f9fafb; border-radius: 12px; padding: 12px; text-align: center; border: 1.5px solid #e5e5e5; }
+  .streak-card .num { font-size: 24px; font-weight: 800; color: #1a1a1a; }
+  .streak-card .lbl { font-size: 11px; color: #888; font-weight: 600; margin-top: 2px; }
+  .cal-month { margin-bottom: 16px; }
+  .cal-month-label { font-size: 12px; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { text-align: center; font-size: 9px; font-weight: 700; color: #bbb; padding-bottom: 4px; }
+  .cal-cell { aspect-ratio: 1; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; }
+  .cal-cell.empty { background: transparent; }
+  .cal-cell.future { background: #f3f4f6; color: #ddd; }
+  .cal-cell.none { background: #f3f4f6; color: #ccc; }
+  .cal-cell.partial { background: #fde68a; color: #92400e; }
+  .cal-cell.full { background: #22c55e; color: white; }
+  .cal-legend { display: flex; align-items: center; gap: 10px; font-size: 11px; color: #888; margin-top: 6px; flex-wrap: wrap; }
+  .cal-legend-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header h1" style="font-size:17px;font-weight:800;">💪 Workout Tracker</div>
+    <div class="week-badge" id="weekRange"></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button class="hist-btn" onclick="showHistory()">📅</button>
+    <div class="week-ab">
+      <label>WEEK</label>
+      <button class="toggle-btn" id="btnA" onclick="setWeekType('A')">A</button>
+      <button class="toggle-btn" id="btnB" onclick="setWeekType('B')">B</button>
+    </div>
+  </div>
+</div>
+
+<!-- History modal -->
+<div class="modal-overlay" id="histModal" onclick="closeHistory(event)">
+  <div class="modal" id="histModalInner">
+    <div class="modal-header">
+      <h2>Consistency</h2>
+      <button class="modal-close" onclick="closeHistory()">✕</button>
+    </div>
+    <div class="streak-row">
+      <div class="streak-card"><div class="num" id="streakCurrent">0</div><div class="lbl">Day Streak 🔥</div></div>
+      <div class="streak-card"><div class="num" id="streakBest">0</div><div class="lbl">Best Streak</div></div>
+      <div class="streak-card"><div class="num" id="totalDays">0</div><div class="lbl">Days Logged</div></div>
+    </div>
+    <div id="calContainer"></div>
+    <div class="cal-legend">
+      <span class="cal-legend-dot" style="background:#f3f4f6;border:1px solid #e5e5e5;"></span>No log
+      <span class="cal-legend-dot" style="background:#fde68a;"></span>Partial
+      <span class="cal-legend-dot" style="background:#22c55e;"></span>Complete
+    </div>
+  </div>
+</div>
+
+<div class="day-tabs" id="dayTabs"></div>
+
+<div class="summary-wrap">
+  <div class="week-summary">
+    <h3>This Week</h3>
+    <div class="summary-grid" id="summaryGrid"></div>
+  </div>
+</div>
+
+<div id="dayContent"></div>
+
+<script>
+const DAYS = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+const DAY_LABELS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+const WORKOUTS = {
+  monday: {
+    name: 'Monday',
+    muscle: 'Chest · Shoulders · Tris',
+    exercises: [
+      {
+        id: 'bench', compound: true,
+        weekA: { name: 'Barbell Bench Press', sets: ['Warmup ×10','×8','×5','Work ×8','×6','×6'] },
+        weekB: { name: 'Dumbbell Bench Press', sets: ['×15','×12','×10','×8'] }
+      },
+      { id: 'dips', name: 'Weighted Dips', sets: ['×8','×8','×8'] },
+      { id: 'incline_ss', name: 'Incline Bench', ss: 'Incline Arnold Press · Lateral Raises · Bicep Curls · DB Crossovers', sets: ['×10-12','×10-12','×10-12'] },
+      { id: 'mach_flies', name: 'Machine Flies', sets: ['×8','×8','×8','Failure (light)'] },
+      { id: 'skull_crush', name: 'Overhead EZ Bar Skull Crushers', sets: ['×8','×8','×8'] },
+      { id: 'pushdowns_ss', name: 'Tricep Pushdowns', ss: 'Lateral Raises ×20 · Push Ups to Failure', sets: ['×20','×20','×20','×20'] },
+      { id: 'cardio_mon', cardio: true, name: '30 Min Incline Walk', note: 'Speed 3 · Incline 13' }
+    ]
+  },
+  tuesday: {
+    name: 'Tuesday',
+    muscle: 'Back · Bi · Abs',
+    exercises: [
+      { id: 'pull_ups', name: 'Weighted Pull Ups', sets: ['×10','×8','×6','Failure'] },
+      { id: 'mach_rows', name: 'Machine Rows', sets: ['×8','×8','×8'] },
+      { id: 'cg_pd_ss', name: 'Close Grip Pulldowns', ss: 'Bicep Curls ×6', sets: ['×10','×10','×10','×10'] },
+      { id: 'rear_delt', name: 'Rear Delt Flies', sets: ['×15','×15','×15'] },
+      { id: 'lat_po', name: 'Lat Pull Overs', sets: ['×12','×10','×8'] },
+      { id: 'seated_curl', name: 'Seated Bicep Curls', sets: ['×10','×8','×6'] },
+      { id: 'shrugs_ss', name: 'Shrugs', ss: 'Hammer Curls ×6', sets: ['×10','×10','×10'] },
+      { id: 'hang_crunch', name: 'Hanging Crunches', sets: ['×8','×8','×8'] },
+      { id: 'cable_crunch', name: 'Cable Crunches', sets: ['×20','×20','×20'] },
+      { id: 'cardio_tue', cardio: true, name: '30 Min Incline Walk', note: 'Speed 3 · Incline 13' }
+    ]
+  },
+  wednesday: {
+    name: 'Wednesday',
+    muscle: 'Legs — Quads · Hammys · Calves',
+    exercises: [
+      {
+        id: 'squat', compound: true,
+        weekA: { name: 'Squats', sets: ['Warmup ×10','×8','×5','Work ×8','×6','×6'] },
+        weekB: { name: 'Hack Squats', sets: ['×15','×12','×10','×8'] }
+      },
+      { id: 'rdl', name: 'RDLs', sets: ['×6','×6','×6'] },
+      { id: 'split_sq', name: 'Single Leg Split Squat', sets: ['×10','×10','×10'] },
+      { id: 'quad_ladder', name: 'Quad Extensions Death Ladder', sets: ['×15','×12','×10','×8','×10','×12','×15'] },
+      { id: 'hammy_curl', name: 'Hammy Curl', sets: ['×15','×15','×15'] },
+      { id: 'calves', name: 'Calf Raises', sets: ['×15','×15','×8','×8','×8'] }
+    ]
+  },
+  thursday: {
+    name: 'Thursday',
+    muscle: 'Chest · Bi · Tri',
+    exercises: [
+      { id: 'inc_tri_ss', name: 'Incline Bench', ss: 'Bicep Curls ×20 · Lateral Raises ×20', sets: ['×12','×10','×8','×6'] },
+      { id: 'pd_hammer_ss', name: 'Tricep Pushdowns', ss: 'Hammer Curls', sets: ['×20','×16','×14','×12'] },
+      { id: 'dips_pulls_ss', name: 'Weighted Dips', ss: 'Underhand Pull Ups', sets: ['×10','×8','×6'] },
+      { id: 'skull_ez_ss', name: 'Skull Crushers', ss: 'EZ Bar Curls', sets: ['×20','×16','×14','×12'] },
+      { id: 'cg_bench_ss', name: 'Close Grip Bench Press', ss: 'Supinated Bicep Curls', sets: ['×20','×16','×14','×12'] }
+    ]
+  },
+  friday: {
+    name: 'Friday',
+    muscle: 'Back · Shoulders · Abs',
+    exercises: [
+      { id: 'lat_pd', name: 'Lat Pull Downs', sets: ['×12','×10','×8','×6'] },
+      { id: 'shoulder_press', name: 'Shoulder Press', sets: ['×10','×8','×6'] },
+      { id: 'jpg_ss', name: 'JPG Pull Down', ss: 'Lateral Raises ×12-15', sets: ['×15','×12','×10'] },
+      { id: 'mach_sh_ss', name: 'Machine Shoulder Press', ss: 'Lateral Raises ×20', sets: ['×10','×10','Failure','Failure'] },
+      { id: 'lat_po_fri', name: 'Lat Pull Overs', sets: ['×8','×8','×8'] },
+      { id: 'rear_fri', name: 'Rear Delt Flies', sets: ['×15','×15','×15'] },
+      { id: 'shrugs_fri_ss', name: 'Shrugs', ss: 'Lateral Raises ×20', sets: ['×10','×10','×10'] },
+      { id: 'hang_fri', name: 'Hanging Crunches', sets: ['×8','×8','×8'] },
+      { id: 'cable_fri', name: 'Cable Crunches', sets: ['×20','×20','×20'] },
+      { id: 'cardio_fri', cardio: true, name: '30 Min Incline Walk', note: 'Speed 3 · Incline 13' }
+    ]
+  }
+};
+
+function getWeekStart(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diff);
+  date.setHours(0,0,0,0);
+  return date.toISOString().slice(0,10);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('yusef_workouts_v1');
+    const saved = raw ? JSON.parse(raw) : null;
+    const ws = getWeekStart(new Date());
+    if (saved && saved.weekStart === ws) return saved;
+    return freshState(ws, saved ? saved.weekType : 'A');
+  } catch(e) { return freshState(getWeekStart(new Date()), 'A'); }
+}
+
+function freshState(weekStart, weekType) {
+  return {
+    weekStart, weekType: weekType || 'A',
+    days: {
+      monday: { sets: {} }, tuesday: { sets: {} }, wednesday: { sets: {} },
+      thursday: { sets: {} }, friday: { sets: {} },
+      saturday: { lifted: false },
+      sunday: { poolPlunge: false, cupTherapy: false, infraredSauna: false }
+    }
+  };
+}
+
+let state = loadState();
+let activeDay = (() => { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; })();
+
+function save() {
+  localStorage.setItem('yusef_workouts_v1', JSON.stringify(state));
+  saveHistory();
+}
+
+// Persist daily completion to a long-term history object keyed by YYYY-MM-DD
+function todayDateStr() { return new Date().toISOString().slice(0,10); }
+
+function saveHistory() {
+  try {
+    const hist = JSON.parse(localStorage.getItem('yusef_workout_history') || '{}');
+    const today = todayDateStr();
+    const todayKey = DAYS[todayIdx()];
+    const pct = completionPct(todayKey);
+    if (pct > 0) hist[today] = pct;
+    else delete hist[today];
+    localStorage.setItem('yusef_workout_history', JSON.stringify(hist));
+  } catch(e) {}
+}
+
+function showHistory() {
+  const hist = JSON.parse(localStorage.getItem('yusef_workout_history') || '{}');
+  // Streaks (count consecutive days with any activity, going back from today)
+  const today = new Date(); today.setHours(0,0,0,0);
+  let cur = 0, best = 0, run = 0, total = Object.keys(hist).length;
+  // Build sorted date list
+  const allDates = Object.keys(hist).sort();
+  // Current streak
+  let d = new Date(today);
+  while (true) {
+    const key = d.toISOString().slice(0,10);
+    if (hist[key] > 0) { cur++; d.setDate(d.getDate()-1); }
+    else break;
+  }
+  // Best streak
+  let prev = null;
+  allDates.forEach(k => {
+    const dt = new Date(k+'T00:00:00');
+    if (prev) {
+      const diff = (dt - prev) / 86400000;
+      run = diff === 1 ? run + 1 : 1;
+    } else { run = 1; }
+    if (run > best) best = run;
+    prev = dt;
+  });
+  document.getElementById('streakCurrent').textContent = cur;
+  document.getElementById('streakBest').textContent = best || cur;
+  document.getElementById('totalDays').textContent = total;
+  // Build calendar: last 14 weeks
+  const DOW = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+  let html = '';
+  const start = new Date(today);
+  start.setDate(start.getDate() - 13*7 - start.getDay()); // go back to Sunday 14 weeks ago
+  // Group by month
+  let monthGroups = {};
+  for (let i = 0; i < 14*7; i++) {
+    const day = new Date(start); day.setDate(start.getDate()+i);
+    const monthKey = day.toLocaleDateString('en-US',{month:'short',year:'numeric'});
+    if (!monthGroups[monthKey]) monthGroups[monthKey] = { startDow: day.getDay(), days: [] };
+    monthGroups[monthKey].days.push(new Date(day));
+  }
+  // Render each month
+  Object.entries(monthGroups).forEach(([month, {startDow, days}]) => {
+    // find first day of month
+    const firstOfMonth = days.find(d => d.getDate()===1) || days[0];
+    const fdow = firstOfMonth.getDay();
+    html += `<div class="cal-month"><div class="cal-month-label">${month}</div><div class="cal-grid">`;
+    DOW.forEach(l => html += `<div class="cal-dow">${l}</div>`);
+    // pad to first day
+    for (let p=0;p<fdow;p++) html += `<div class="cal-cell empty"></div>`;
+    days.filter(d=>d.getMonth()===firstOfMonth.getMonth()).forEach(day => {
+      const key = day.toISOString().slice(0,10);
+      const isFuture = day > today;
+      const pct = hist[key] || 0;
+      const cls = isFuture ? 'future' : pct===100 ? 'full' : pct>0 ? 'partial' : 'none';
+      html += `<div class="cal-cell ${cls}" title="${key}">${day.getDate()}</div>`;
+    });
+    html += `</div></div>`;
+  });
+  document.getElementById('calContainer').innerHTML = html;
+  document.getElementById('histModal').classList.add('open');
+}
+
+function closeHistory(e) {
+  if (!e || e.target === document.getElementById('histModal')) {
+    document.getElementById('histModal').classList.remove('open');
+  }
+}
+
+function setWeekType(t) {
+  state.weekType = t;
+  save();
+  document.getElementById('btnA').className = 'toggle-btn' + (t==='A'?' active':'');
+  document.getElementById('btnB').className = 'toggle-btn' + (t==='B'?' active':'');
+  render();
+}
+
+function todayIdx() { const d = new Date().getDay(); return d===0?6:d-1; }
+
+function completionPct(day) {
+  if (day==='saturday') return state.days.saturday.lifted ? 100 : 0;
+  if (day==='sunday') {
+    const s = state.days.sunday;
+    const cnt = [s.poolPlunge,s.cupTherapy,s.infraredSauna].filter(Boolean).length;
+    return Math.round(cnt/3*100);
+  }
+  const w = WORKOUTS[day]; if (!w) return 0;
+  const ds = state.days[day].sets || {};
+  let total=0, done=0;
+  w.exercises.forEach(ex => {
+    if (ex.cardio) { total++; if((ds[ex.id]||[]).length>0) done++; return; }
+    const sets = ex.compound ? (state.weekType==='A'?ex.weekA.sets:ex.weekB.sets) : ex.sets;
+    total += sets.length;
+    done += Math.min((ds[ex.id]||[]).length, sets.length);
+  });
+  return total ? Math.round(done/total*100) : 0;
+}
+
+function renderSummary() {
+  const ti = todayIdx();
+  document.getElementById('summaryGrid').innerHTML = DAYS.map((d,i) => {
+    const pct = completionPct(d);
+    const cls = pct===100?'done':pct>0?'partial':'';
+    const ring = i===ti?' today-ring':'';
+    return `<div class="summary-day" onclick="switchDay(${i})">
+      <div class="summary-dot ${cls}${ring}">${pct>0?pct+'%':DAY_LABELS[i][0]}</div>
+      <div class="summary-label">${DAY_LABELS[i]}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTabs() {
+  const ti = todayIdx();
+  document.getElementById('dayTabs').innerHTML = DAYS.map((d,i) => {
+    const pct = completionPct(d);
+    const dot = pct===100 ? '<span class="dot"></span>' : '';
+    return `<div class="day-tab${i===activeDay?' active':''}${i===ti?' today':''}" onclick="switchDay(${i})">
+      ${DAY_LABELS[i]}${dot}
+    </div>`;
+  }).join('');
+}
+
+function switchDay(i) {
+  activeDay = i;
+  renderTabs();
+  renderDay();
+}
+
+function toggleSet(day, exId, setIdx) {
+  const ds = state.days[day].sets;
+  const arr = [...(ds[exId]||[])];
+  const pos = arr.indexOf(setIdx);
+  if (pos===-1) arr.push(setIdx); else arr.splice(pos,1);
+  ds[exId] = arr;
+  save(); render();
+}
+
+function toggleAllSets(day, exId, total) {
+  const ds = state.days[day].sets;
+  const arr = ds[exId]||[];
+  ds[exId] = arr.length>=total ? [] : Array.from({length:total},(_,i)=>i);
+  save(); render();
+}
+
+function toggleSaturday() {
+  state.days.saturday.lifted = !state.days.saturday.lifted;
+  save(); render();
+}
+
+function toggleRecovery(key) {
+  state.days.sunday[key] = !state.days.sunday[key];
+  save(); render();
+}
+
+function renderDay() {
+  const dayKey = DAYS[activeDay];
+  const el = document.getElementById('dayContent');
+
+  if (dayKey==='saturday') {
+    const on = state.days.saturday.lifted;
+    el.innerHTML = `<div class="day-content">
+      <div class="day-header"><h2>Saturday</h2><div class="muscle">Optional Lift Day</div></div>
+      <div class="lift-toggle-card ${on?'active':''}" onclick="toggleSaturday()">
+        <div class="lift-icon">🏋️</div>
+        <div class="lift-label">Did you lift today?</div>
+        <div class="toggle-switch ${on?'on':''}"></div>
+      </div>
+      ${on
+        ? `<div class="callout callout-yellow">💪 Bonus session! Getting after it on a Saturday.</div>`
+        : `<div class="callout callout-gray">Rest up — recovery day tomorrow.</div>`}
+    </div>`;
+    return;
+  }
+
+  if (dayKey==='sunday') {
+    const s = state.days.sunday;
+    const allDone = s.poolPlunge && s.cupTherapy && s.infraredSauna;
+    el.innerHTML = `<div class="day-content">
+      <div class="day-header"><h2>Sunday</h2><div class="muscle">Recovery Day</div></div>
+      ${recCard('poolPlunge','🏊','Pool Plunge','Cold water immersion',s.poolPlunge)}
+      ${recCard('cupTherapy','🫧','Cup Therapy','Cupping session',s.cupTherapy)}
+      ${recCard('infraredSauna','🌡️','Infrared Sauna','Heat therapy',s.infraredSauna)}
+      ${allDone?`<div class="callout callout-green" style="text-align:center;font-size:14px;">✅ Full recovery protocol complete!</div>`:''}
+    </div>`;
+    return;
+  }
+
+  const w = WORKOUTS[dayKey];
+  const ds = state.days[dayKey].sets || {};
+  const pct = completionPct(dayKey);
+  el.innerHTML = `<div class="day-content">
+    <div class="day-header">
+      <h2>${w.name}</h2>
+      <div class="muscle">${w.muscle}</div>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+    ${w.exercises.map(ex => exCard(ex, dayKey, ds)).join('')}
+  </div>`;
+}
+
+function recCard(key, icon, title, desc, done) {
+  return `<div class="recovery-card ${done?'done':''}" onclick="toggleRecovery('${key}')">
+    <div class="rec-icon">${icon}</div>
+    <div class="rec-info"><h4>${title}</h4><p>${desc}</p></div>
+    <div class="rec-check ${done?'done':''}">${done?'✓':''}</div>
+  </div>`;
+}
+
+function exCard(ex, dayKey, ds) {
+  if (ex.cardio) {
+    const done = (ds[ex.id]||[]).length > 0;
+    return `<div class="cardio-card ${done?'done':''}" onclick="toggleSet('${dayKey}','${ex.id}',0)">
+      <div class="cardio-icon">🚶</div>
+      <div class="cardio-info"><h4>${ex.name}</h4><p>${ex.note}</p></div>
+      <div class="cardio-check ${done?'done':''}">${done?'✓':''}</div>
+    </div>`;
+  }
+  let sets, name;
+  if (ex.compound) {
+    const v = state.weekType==='A' ? ex.weekA : ex.weekB;
+    sets = v.sets; name = v.name;
+  } else {
+    sets = ex.sets; name = ex.name;
+  }
+  const completed = ds[ex.id] || [];
+  const allDone = completed.length >= sets.length;
+  return `<div class="exercise-card ${allDone?'completed':''}">
+    <div class="exercise-header">
+      ${ex.compound ? `<div class="week-badge-pill">Week ${state.weekType}</div>` : ''}
+      ${ex.ss ? `<div class="ss-badge">SS</div>` : ''}
+      <div class="exercise-name">${name}</div>
+      <div class="check-circle ${allDone?'done':''}" onclick="toggleAllSets('${dayKey}','${ex.id}',${sets.length})">${allDone?'✓':''}</div>
+    </div>
+    ${ex.ss ? `<div class="ss-note">+ ${ex.ss}</div>` : ''}
+    <div class="sets-list">
+      ${sets.map((s,i) => `<div class="set-chip ${completed.includes(i)?'done':''}" onclick="toggleSet('${dayKey}','${ex.id}',${i})">${s}</div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function render() {
+  renderTabs();
+  renderSummary();
+  renderDay();
+}
+
+function formatRange() {
+  const s = new Date(state.weekStart + 'T00:00:00');
+  const e = new Date(s); e.setDate(e.getDate()+6);
+  return `${s.toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${e.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
+}
+
+document.getElementById('weekRange').textContent = formatRange();
+document.getElementById('btnA').className = 'toggle-btn' + (state.weekType==='A'?' active':'');
+document.getElementById('btnB').className = 'toggle-btn' + (state.weekType==='B'?' active':'');
+render();
+</script>
+</body>
+</html>
